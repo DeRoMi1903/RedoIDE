@@ -27,8 +27,17 @@ jobs:
       - name: Build Debug APK
         run: gradle assembleDebug
 
+      - name: Build Release AAB
+        run: gradle bundleRelease
+
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
           name: RedoIDE-debug-apk
           path: app/build/outputs/apk/debug/*.apk
+
+      - name: Upload Release AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: RedoIDE-release-aab
+          path: app/build/outputs/bundle/release/*.aab
