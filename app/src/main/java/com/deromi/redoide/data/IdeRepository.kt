@@ -8,21 +8,32 @@ class IdeRepository(private val context: Context) {
         if (!exists()) mkdirs()
     }
 
-    fun ensureStarterFiles() {
-        if (workspaceDir.listFiles()?.isNotEmpty() == true) return
-        val starters = listOf(
-            "main.py" to LanguageSpec.PYTHON.starterCode,
-            "Program.cs" to LanguageSpec.CSHARP.starterCode,
-            "Main.kt" to LanguageSpec.KOTLIN.starterCode,
-            "app.js" to LanguageSpec.JAVASCRIPT.starterCode
-        )
-        starters.forEach { (name, code) ->
-            File(workspaceDir, name).writeText(code)
+    fun hasFiles(): Boolean {
+        return workspaceDir.listFiles()?.any { it.isFile } == true
+    }
+
+    fun createProject(projectName: String, language: LanguageSpec): ProjectFile {
+        // Clear old workspace files if starting fresh project
+        workspaceDir.listFiles()?.forEach { it.delete() }
+        val entryName = when (language) {
+            LanguageSpec.PYTHON -> "main.py"
+            LanguageSpec.CSHARP -> "Program.cs"
+            LanguageSpec.KOTLIN -> "Main.kt"
+            LanguageSpec.JAVASCRIPT -> "app.js"
+            LanguageSpec.CPP -> "main.cpp"
+            LanguageSpec.JAVA -> "Main.java"
         }
+        val file = File(workspaceDir, entryName)
+        file.writeText(language.starterCode)
+        return ProjectFile(
+            name = file.name,
+            path = file.absolutePath,
+            content = file.readText(),
+            language = language
+        )
     }
 
     fun listFiles(): List<ProjectFile> {
-        ensureStarterFiles()
         return workspaceDir.listFiles()
             ?.filter { it.isFile }
             ?.sortedBy { it.name.lowercase() }
