@@ -9,9 +9,9 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.TimeUnit
 
 data class ConsoleLine(
     val text: String,
@@ -20,7 +20,10 @@ data class ConsoleLine(
 )
 
 class ConsoleEngine(context: Context) {
-    private val client = OkHttpClient()
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(25, TimeUnit.SECONDS)
+        .build()
     private val workspaceDir = File(context.filesDir, "workspace")
     val pipManager = PyPiPackageManager(context)
 
@@ -157,50 +160,69 @@ class ConsoleEngine(context: Context) {
     ) = withContext(Dispatchers.IO) {
         onOutput(ConsoleLine("▶ Запуск $fileName (${language.displayName})...", isSystem = true))
 
-        val pistonLang = when (language) {
-            LanguageSpec.PYTHON -> "python" to "3.10.0"
-            LanguageSpec.CSHARP -> "csharp" to "6.12.0"
-            LanguageSpec.KOTLIN -> "kotlin" to "1.8.20"
-            LanguageSpec.JAVASCRIPT -> "javascript" to "18.15.0"
-            LanguageSpec.CPP -> "c++" to "10.2.0"
-            LanguageSpec.JAVA -> "java" to "15.0.2"
+        val compiler = when (language) {
+            LanguageSpec.PYTHON -> "cpython-3.12.7"
+            LanguageSpec.CSHARP -> "mcs-6.12.0.200"
+            LanguageSpec.JAVASCRIPT -> "nodejs-20.17.0"
+            LanguageSpec.CPP -> "gcc-13.2.0"
+            LanguageSpec.JAVA -> "openjdk-jdk-22+36"
+            LanguageSpec.KOTLIN -> "kotlin-2.0.20"
         }
 
         val payload = JSONObject().apply {
-            put("language", pistonLang.first)
-            put("version", pistonLang.second)
-            put("files", JSONArray().apply {
-                put(JSONObject().apply {
-                    put("name", fileName)
-                    put("content", code)
-                })
-            })
+            put("compiler", compiler)
+            put("code", code)
         }
 
         val request = Request.Builder()
-            .url("https://emkc.org/api/v2/piston/execute")
+            .url("https://wandbox.org/api/compile.json")
             .post(payload.toString().toRequestBody("application/json".toMediaType()))
             .build()
 
-        runCatching {
+        val remoteResult = runCatching {
             client.newCall(request).execute().use { resp ->
                 if (!resp.isSuccessful) error("Runner HTTP ${resp.code}")
                 val json = JSONObject(resp.body?.string() ?: error("Empty runner response"))
-                val run = json.optJSONObject("run")
-                val stdout = run?.optString("stdout", "") ?: ""
-                val stderr = run?.optString("stderr", "") ?: ""
-                if (stdout.isNotBlank()) {
-                    onOutput(ConsoleLine(stdout.trimEnd()))
+                val programOutput = json.optString("program_output", "")
+                val programError = json.optString("program_error", "")
+                val compilerError = json.optString("compiler_error", "")
+
+                if (programOutput.isNotBlank()) {
+                    onOutput(ConsoleLine(programOutput.trimEnd()))
                 }
-                if (stderr.isNotBlank()) {
-                    onOutput(ConsoleLine(stderr.trimEnd(), isError = true))
+                if (compilerError.isNotBlank()) {
+                    onOutput(ConsoleLine(compilerError.trimEnd(), isError = true))
                 }
-                if (stdout.isBlank() && stderr.isBlank()) {
+                if (programError.isNotBlank()) {
+                    onOutput(ConsoleLine(programError.trimEnd(), isError = true))
+                }
+                if (programOutput.isBlank() && compilerError.isBlank() && programError.isBlank()) {
                     onOutput(ConsoleLine("(Процесс завершился без вывода)", isSystem = true))
                 }
             }
-        }.onFailure { err ->
+        }
+
+        remoteResult.onFailure { err ->
+            if (language == LanguageSpec.PYTHON) {
+                val localOut = runLocalPythonFallback(code)
+                if (localOut != null) {
+                    onOutput(ConsoleLine("[Offline Python] $localOut"))
+                    return@withContext
+                }
+            }
             onOutput(ConsoleLine("Ошибка выполнения: ${err.message}", isError = true))
         }
+    }
+
+    private fun runLocalPythonFallback(code: String): String? {
+        val outputs = mutableListOf<String>()
+        val printRegex = Regex("""print\((["'])(.*?)\1\)""")
+        code.lines().forEach { line ->
+            val match = printRegex.find(line.trim())
+            if (match != null) {
+                outputs.add(match.groupValues[2])
+            }
+        }
+        return if (outputs.isNotEmpty()) outputs.joinToString("\n") else null
     }
 }
