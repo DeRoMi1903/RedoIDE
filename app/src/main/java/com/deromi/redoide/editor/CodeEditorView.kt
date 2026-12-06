@@ -16,19 +16,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.deromi.redoide.data.IdeSettings
 import com.deromi.redoide.data.LanguageSpec
+import com.deromi.redoide.ui.theme.IdeThemePalette
 
 @Composable
 fun CodeEditorView(
     value: TextFieldValue,
     language: LanguageSpec,
+    theme: IdeThemePalette,
+    settings: IdeSettings,
     onValueChange: (TextFieldValue) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -36,32 +39,34 @@ fun CodeEditorView(
     val horizontalScroll = rememberScrollState()
     val transformation = remember(language) { CodeSyntaxTransformation(language) }
     val lineCount = remember(value.text) { maxOf(1, value.text.count { it == '\n' } + 1) }
+    val fontSize = settings.fontSizeSp.sp
+    val lineHeight = (settings.fontSizeSp * 1.45f).sp
 
     Row(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF0D1117))
+            .background(theme.background)
             .verticalScroll(verticalScroll)
     ) {
-        // Line numbers gutter
-        Column(
-            modifier = Modifier
-                .background(Color(0xFF161B22))
-                .padding(horizontal = 10.dp, vertical = 12.dp)
-                .widthIn(min = 32.dp)
-        ) {
-            for (line in 1..lineCount) {
-                Text(
-                    text = line.toString(),
-                    color = Color(0xFF6E7681),
-                    fontSize = 13.sp,
-                    lineHeight = 20.sp,
-                    fontFamily = FontFamily.Monospace
-                )
+        if (settings.showLineNumbers) {
+            Column(
+                modifier = Modifier
+                    .background(theme.surface)
+                    .padding(horizontal = 10.dp, vertical = 12.dp)
+                    .widthIn(min = 32.dp)
+            ) {
+                for (line in 1..lineCount) {
+                    Text(
+                        text = line.toString(),
+                        color = theme.mutedText,
+                        fontSize = (settings.fontSizeSp - 1f).coerceAtLeast(10f).sp,
+                        lineHeight = lineHeight,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
             }
         }
 
-        // Editable code area
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -73,12 +78,12 @@ fun CodeEditorView(
                 value = value,
                 onValueChange = onValueChange,
                 textStyle = TextStyle(
-                    color = SyntaxColors.DefaultText,
-                    fontSize = 14.sp,
-                    lineHeight = 20.sp,
+                    color = theme.text,
+                    fontSize = fontSize,
+                    lineHeight = lineHeight,
                     fontFamily = FontFamily.Monospace
                 ),
-                cursorBrush = SolidColor(Color(0xFF58A6FF)),
+                cursorBrush = SolidColor(theme.primary),
                 visualTransformation = transformation,
                 modifier = Modifier.fillMaxSize()
             )

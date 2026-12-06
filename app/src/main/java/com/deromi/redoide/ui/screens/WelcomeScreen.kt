@@ -56,6 +56,8 @@ fun WelcomeAndProjectSetupScreen(
     theme: IdeThemePalette,
     hasExistingProject: Boolean,
     onOpenExisting: () -> Unit,
+    onOpenSingleFile: () -> Unit,
+    onOpenFolder: () -> Unit,
     onCreateProject: (String, LanguageSpec) -> Unit
 ) {
     var step by remember { mutableStateOf(0) } // 0 = Welcome, 1 = Create Project
@@ -148,6 +150,27 @@ fun WelcomeAndProjectSetupScreen(
                             Icon(Icons.Default.FolderOpen, contentDescription = null, tint = theme.text)
                             Spacer(Modifier.width(10.dp))
                             Text("Продолжить последний проект", color = theme.text, fontSize = 15.sp)
+                        }
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = onOpenSingleFile,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) {
+                            Text("Открыть файл", color = theme.text, fontSize = 13.sp)
+                        }
+                        OutlinedButton(
+                            onClick = onOpenFolder,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.weight(1f).height(48.dp)
+                        ) {
+                            Text("Открыть папку", color = theme.text, fontSize = 13.sp)
                         }
                     }
                 }
