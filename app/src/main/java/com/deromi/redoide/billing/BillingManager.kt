@@ -16,6 +16,9 @@ import com.android.billingclient.api.QueryPurchasesParams
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import ru.rustore.sdk.billingclient.RuStoreBillingClient
+import ru.rustore.sdk.billingclient.RuStoreBillingClientFactory
+import ru.rustore.sdk.billingclient.model.purchase.PaymentResult
 
 class BillingManager(context: Context) : PurchasesUpdatedListener {
 
@@ -36,6 +39,14 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
     val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
 
     private var productDetails: ProductDetails? = null
+
+    private val ruStoreClient: RuStoreBillingClient by lazy {
+        RuStoreBillingClientFactory.create(
+            context = context.applicationContext,
+            consoleApplicationId = "2063612345",
+            deeplinkScheme = "redoide"
+        )
+    }
 
     private val billingClient: BillingClient = BillingClient.newBuilder(context)
         .setListener(this)
@@ -132,6 +143,31 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
             )
             .build()
         billingClient.launchBillingFlow(activity, flowParams)
+    }
+
+    fun launchRuStoreSubscription(activity: Activity) {
+        ruStoreClient.purchases.purchaseProduct(PREMIUM_WEEKLY_SKU)
+            .addOnSuccessListener { result ->
+                when (result) {
+                    is PaymentResult.Success -> {
+                        setPremium(true)
+                        _statusMessage.value = "RedoIDE Premium активирован через RuStore!"
+                    }
+                    is PaymentResult.Cancelled -> {
+                        _statusMessage.value = "Оплата через RuStore отменена."
+                    }
+                    is PaymentResult.Failure -> {
+                        _statusMessage.value = "Ошибка RuStore: ${result.errorCode}"
+                    }
+                    else -> {
+                        _statusMessage.value = "Ожидание подтверждения оплаты RuStore."
+                    }
+                }
+            }
+            .addOnFailureListener { err ->
+                _statusMessage.value =
+                    "RuStore Billing: проверьте установку RuStore и публикацию '$PREMIUM_WEEKLY_SKU' (${err.message})."
+            }
     }
 
     override fun onPurchasesUpdated(result: BillingResult, purchases: MutableList<Purchase>?) {

@@ -38,6 +38,7 @@ fun PremiumPaywallSheet(
     isPremium: Boolean,
     statusMessage: String?,
     onSubscribeClick: () -> Unit,
+    onSubscribeRuStoreClick: () -> Unit,
     onDismiss: () -> Unit
 ) {
     ModalBottomSheet(
@@ -118,10 +119,31 @@ fun PremiumPaywallSheet(
                     .height(50.dp)
             ) {
                 Text(
-                    text = if (isPremium) "Подписка активна" else "Оформить за $priceText",
-                    fontSize = 16.sp,
+                    text = if (isPremium) "Подписка активна" else "Google Play • $priceText",
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Bold
                 )
+            }
+
+            if (!isPremium) {
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    onClick = onSubscribeRuStoreClick,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF0077FF),
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                ) {
+                    Text(
+                        text = "Оплатить через RuStore • 100 ₽ / неделя",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
 
             Spacer(Modifier.height(20.dp))

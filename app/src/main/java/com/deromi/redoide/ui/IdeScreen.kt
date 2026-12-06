@@ -483,6 +483,12 @@ fun IdeScreen(
                     billingManager.launchWeeklySubscription(activity)
                 }
             },
+            onSubscribeRuStoreClick = {
+                val activity = context as? Activity
+                if (activity != null) {
+                    billingManager.launchRuStoreSubscription(activity)
+                }
+            },
             onDismiss = {
                 billingManager.clearStatusMessage()
                 showPaywall = false
