@@ -1,6 +1,9 @@
 package com.deromi.redoide.ui
 
 import android.app.Activity
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -117,6 +120,33 @@ fun IdeScreen(
     var healSuggestion by remember { mutableStateOf<HealSuggestion?>(null) }
 
     val timeTravelManager = remember { TimeTravelManager() }
+
+    val openFileLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            val content = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: ""
+            val name = uri.lastPathSegment?.substringAfterLast('/') ?: "opened.py"
+            val imported = repository.createFile(name).copy(content = content)
+            repository.saveFile(imported)
+            files = repository.listFiles()
+            activeFile = imported
+            editorValue = TextFieldValue(content)
+            inIde = true
+        }
+    }
+
+    val openFolderLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            consoleLines.add(ConsoleLine("Открыта папка: ${uri.path}", isSystem = true))
+            files = repository.listFiles()
+            activeFile = files.firstOrNull()
+            editorValue = TextFieldValue(activeFile?.content ?: "")
+            inIde = true
+        }
+    }
     val isPremium by billingManager.isPremium.collectAsState()
     val priceText by billingManager.priceText.collectAsState()
     val billingStatus by billingManager.statusMessage.collectAsState()
@@ -148,6 +178,8 @@ fun IdeScreen(
                     editorValue = TextFieldValue(activeFile?.content ?: "")
                     inIde = true
                 },
+                onOpenSingleFile = { openFileLauncher.launch(arrayOf("*/*")) },
+                onOpenFolder = { openFolderLauncher.launch(null) },
                 onCreateProject = { _, lang ->
                     val entry = repository.createProject("Project", lang)
                     files = repository.listFiles()
@@ -361,6 +393,8 @@ fun IdeScreen(
                             CodeEditorView(
                                 value = editorValue,
                                 language = activeFile?.language ?: LanguageSpec.PYTHON,
+                                theme = theme,
+                                settings = settings,
                                 onValueChange = { updateActiveCode(it) }
                             )
                         }
